@@ -1,0 +1,37 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>亲社会实验 · 实验人员总控</title><style>*{box-sizing:border-box}body{margin:0;background:#f1f5f1;color:#172c28;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{width:min(92%,740px);margin:clamp(24px,8vh,72px) auto 40px}h1{font-size:clamp(28px,6vw,44px);letter-spacing:-.04em;line-height:1.14;margin:6px 0 14px}h2{margin:0;font-size:18px}p{margin:0 0 12px}.kicker{font-size:13px;font-weight:750;color:#466a5b}.panel{background:#fff;border:1px solid #d9e6dd;border-radius:20px;padding:clamp(15px,4vw,26px);margin:16px 0;box-shadow:0 10px 26px #274d3610}.muted,output{color:#49635b;font-size:14px}.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.avatar{width:62px;height:62px;overflow:hidden;border-radius:15px;flex:none}.avatar svg{width:100%;height:100%;display:block}.avatar.large{width:86px;height:86px}.spacer{flex:1}.btn,select,input{font:inherit}.btn{display:inline-block;text-align:center;cursor:pointer;background:#185a49;color:white;border:1px solid transparent;border-radius:10px;padding:8px 13px;text-decoration:none;font-weight:650}.ghost{background:#edf4ee;border-color:#d8e7dd;color:#185a49}.btn[aria-pressed=true]{background:#185a49;color:white}select,input{padding:8px;border:1px solid #aebfb4;border-radius:8px;background:#fff;color:#172c28}.route{font-size:13px;overflow-wrap:anywhere;color:#35594c;margin:12px 0}.notice{background:#e5eee7;padding:12px 14px;border-radius:10px}.choices{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.divider{border-top:1px solid #e2ebe4;margin:18px 0}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #278276;outline-offset:2px}[hidden]{display:none!important}@media(max-width:500px){.route{font-size:12px}.row{gap:9px}.spacer{display:none}}</style></head><body><main><header><div class="kicker">亲社会实验 · 实验人员入口</div><h1>被试链接总控</h1><p>先为每位被试配置头像，再复制那一行的链接发给本人。对方打开时已经配好，不用上传，也不用选。</p><p class="notice muted">公开演示，仅用 3 张虚构头像，任何知道总控网址的人都能打开。请勿用于真实被试；正式版需加实验人员登录、私有头像存储及后端校验。</p></header><section id="list" aria-label="示例被试"></section><noscript>打开 JavaScript 后才能操作总控。</noscript></main><script>
+const faces={
+'1':{label:'被试 A · 头像 1',svg:'<svg viewBox="0 0 80 80"><rect width="80" height="80" fill="#ffe9d4"/><path d="M16 34 15 14 32 24h16l17-10-1 20v12c0 15-11 23-24 23S16 60 16 46Z" fill="#d87334"/><path d="m21 26-1-6 8 7m24 0 8-7-1 6M18 48q12-4 22 8 10-12 22-8-3 18-22 18T18 48" fill="#fff7e9"/><circle cx="30" cy="42" r="3" fill="#35213a"/><circle cx="50" cy="42" r="3" fill="#35213a"/><path d="m36 51 8 0-4 4Z" fill="#35213a"/></svg>'},
+'2':{label:'被试 B · 头像 2',svg:'<svg viewBox="0 0 80 80"><rect width="80" height="80" fill="#dce9ff"/><rect x="20" y="8" width="13" height="29" rx="6.5" fill="#5368bd"/><rect x="47" y="8" width="13" height="29" rx="6.5" fill="#5368bd"/><ellipse cx="40" cy="48" rx="24" ry="21" fill="#7e92d9"/><circle cx="31" cy="46" r="3" fill="#17234a"/><circle cx="49" cy="46" r="3" fill="#17234a"/><ellipse cx="40" cy="53" rx="4" ry="2.5" fill="#f9d6e1"/><path d="M34 58q6 5 12 0" stroke="#17234a" stroke-width="2" stroke-linecap="round" fill="none"/></svg>'},
+'3':{label:'被试 C · 头像 3',svg:'<svg viewBox="0 0 80 80"><rect width="80" height="80" fill="#dcf3e9"/><circle cx="21" cy="26" r="10" fill="#347c65"/><circle cx="59" cy="26" r="10" fill="#347c65"/><ellipse cx="40" cy="46" rx="25" ry="23" fill="#4b987c"/><ellipse cx="40" cy="55" rx="11" ry="9" fill="#d9f4e5"/><circle cx="31" cy="44" r="3" fill="#153c38"/><circle cx="49" cy="44" r="3" fill="#153c38"/><ellipse cx="40" cy="53" rx="4.5" ry="3" fill="#153c38"/><path d="M36 58q4 3 8 0" stroke="#153c38" stroke-width="2" stroke-linecap="round" fill="none"/></svg>'}};
+const groups={
+ P001:['b947e1fb302f4e58','0cccd788906f4a55','1189e00273cd4bbf'],
+ P002:['76f7ca27d6d04157','d82a724ab3de4c0a','cffc50900eaa40ea'],
+ P003:['ddbaeefe4c1a4a16','95aaf9faf89440a7','25f215f477a24d51']
+};
+const labels=['狐狸','兔子','小熊'];
+const el=id=>document.getElementById(id);
+const storageKey='participant-avatar-demo-assignments';
+let assignments={};
+try{assignments=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}}catch{}
+function linkFor(pid,i){const url=new URL('participant.html',location.href);url.searchParams.set('key',groups[pid][i]);return url.href}
+function add(tag,cls,value,parent){const node=document.createElement(tag);if(cls)node.className=cls;if(value)node.textContent=value;parent.append(node);return node}
+for(const [rowIndex,pid] of Object.keys(groups).entries()){
+ const card=add('article','panel','',el('list')), row=add('div','row','',card);
+ const avatar=add('div','avatar','',row);avatar.setAttribute('aria-hidden','true');
+ const details=add('div','','',row);
+ add('h2','','被试 '+pid,details);
+ const label=add('label','muted','预配头像 ',details);
+ const select=add('select','','',label);
+ for(let i=0;i<labels.length;i++){const option=add('option','',labels[i]+'（示例）',select);option.value=String(i)}
+ const i0=assignments[pid];
+ select.value=String(Number.isInteger(i0)&&i0>=0&&i0<labels.length?i0:rowIndex);
+ const route=add('p','route','',card), actions=add('div','row','',card);
+ const copy=add('button','btn','复制被试链接',actions);copy.type='button';
+ const open=add('a','btn ghost','预览被试页',actions);open.target='_blank';open.rel='noopener noreferrer';
+ const notice=add('output','','',card);notice.setAttribute('aria-live','polite');
+ function update(){const i=Number(select.value);avatar.innerHTML=faces[i+1].svg;open.href=linkFor(pid,i);route.textContent=open.href;notice.textContent='';}
+ update();
+ select.onchange=()=>{assignments[pid]=Number(select.value);update();try{localStorage.setItem(storageKey,JSON.stringify(assignments))}catch{}notice.textContent='链接已更新。请复制这次的链接。旧的演示链接仍可打开。'};
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(open.href);notice.textContent='已复制。把这条链接发给 '+pid+' 即可。'}catch{const r=document.createRange();r.selectNodeContents(route);const s=window.getSelection();if(s){s.removeAllRanges();s.addRange(r)}notice.textContent='自动复制不可用，请手动复制选中的链接。'}};
+}
+</script></body></html>
