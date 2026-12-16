@@ -122,7 +122,7 @@
 .demo-choice{gap:22px}.demo-circle,.demo-triangle{font-size:46px;line-height:1.15}
 .demo-circle{display:grid;place-items:center;border:4px solid #333;border-radius:50%;width:72px;height:72px}.demo-triangle b{font-size:32px}
 @media(max-width:620px){.assign{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.assign strong{grid-column:1/-1}.import-row{grid-template-columns:1fr;gap:0}.assign .demo-avatar{width:37px;height:37px}.demo-avatar{width:62px;height:62px}.demo-choices{min-height:190px}}
-</style></head><body><div id="demo-strip">亲社会实验 · 真实头像在线试跑</div><main id="app"></main><script>
+.saved-preview{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;font-size:14px}.saved-preview span{display:inline-flex;align-items:center;gap:6px}</style></head><body><div id="demo-strip">亲社会实验 · 真实头像在线试跑</div><main id="app"></main><script>
 const base = new URL(location.href);base.hash='';base.search='';
 const tokens={A:'z4gvzqbd8d5p',B:'uqvtym29kp7j',C:'nmvbw6sm3e79'};
 const avatars={'1':['#fae0c9','🦊'],'2':['#dce5f9','🐰'],'3':['#d6eade','🐻'],'4':['#f6e0ec','🐱'],'5':['#f4eacd','🐥'],'6':['#dfebf6','🐧']};
@@ -158,7 +158,7 @@ function admin(){
  render('<h1>亲社会实验 · 头像总控</h1><p>为每位被试分别上传朋友、陌生人头像。生成后，把该被试的链接发给本人。他们不用上传。</p><p class="demo-muted">本页接通真实头像；对应的被试页目前仍是两轮演示，不采集作答。仅上传已获同意的头像。拿到链接的人可在有效期内看图，请勿转发或群发。</p><div class="local-demo"><label>实验人员管理码 <input id="code" type="password" autocomplete="off" spellcheck="false"></label><button id="list" type="button">查看已生成链接</button><label>被试编号 <input id="label" autocomplete="off" maxlength="40" placeholder="例如 P001"></label><label>链接有效期 <select id="days"><option value="1">1 天</option><option value="3">3 天</option><option value="7" selected>7 天</option><option value="14">14 天</option></select></label><div class="import-row"><label>朋友头像 <input id="friend-file" type="file" accept="image/png,image/jpeg,image/webp"><span id="friend-pic"></span></label><label>陌生人头像 <input id="stranger-file" type="file" accept="image/png,image/jpeg,image/webp"><span id="stranger-pic"></span></label></div><button id="save" disabled>上传头像并生成专属链接</button><output id="result" aria-live="polite"></output></div><div id="results" class="assignments"></div>','front-panel demo-admin');
  const images={}, rows=byId('results'), result=byId('result');
  const tell=s=>result.textContent=s;
- function ready(){byId('save').disabled=busy||!images.Friend||!images.Stranger}
+ function ready(){for(const id of ['label','days','friend-file','stranger-file'])byId(id).disabled=busy;byId('save').disabled=busy||!images.Friend||!images.Stranger}
  function code(){const v=byId('code').value.trim();if(!/^[a-f0-9]{48}$/.test(v))throw Error('请输入完整的实验人员管理码。');return v}
  async function perform(work){if(busy)return;busy=true;ready();try{await work()}catch(e){tell(e.message||'操作失败，请稍后再试。')}finally{busy=false;ready()}}
  for(const [id,role] of [['friend','Friend'],['stranger','Stranger']]){
@@ -182,7 +182,7 @@ function admin(){
    }catch(e){if(n===seq)tell(e.message||'无法读取图片。')}finally{URL.revokeObjectURL(url);ready()}
   };
  }
- function add(row,prepend=false){
+ function add(row,prepend=false,savedPhotos=null){
   if(!tokenPattern.test(row.token))return;
   const box=document.createElement('article');box.className='assign';
   const title=document.createElement('strong');title.textContent=row.label;
@@ -193,6 +193,15 @@ function admin(){
   const del=document.createElement('button');del.type='button';del.textContent='撤销并删除';
   del.onclick=()=>{if(!confirm('撤销后这个被试链接将不能再读取头像，确定删除？'))return;return perform(async()=>{await rpc('pa_revoke',{p_code:code(),p_id:row.id});box.remove();tell('链接已撤销，服务端头像已删除。')})};
   box.append(title,expiry,a,copy,del);
+  if(savedPhotos){
+   const proof=document.createElement('div');proof.className='saved-preview';proof.setAttribute('aria-label','刚上传的头像');
+   for(const [role,label] of [['Friend','朋友'],['Stranger','陌生人']]){
+    const group=document.createElement('span');group.textContent=label+' ';
+    const image=new Image();image.className='demo-avatar';image.alt=label+'头像';image.src=savedPhotos[role];
+    group.append(image);proof.append(group);
+   }
+   box.append(proof);
+  }
   if(prepend)rows.prepend(box);else rows.append(box);
  }
  byId('list').onclick=()=>perform(async()=>{const all=await rpc('pa_list',{p_code:code()});rows.replaceChildren();for(const row of all)add(row);tell(all.length?'已加载有效链接。':'还没有有效链接。')});
@@ -200,8 +209,16 @@ function admin(){
   const label=byId('label').value.trim();
   if(!/^[a-zA-Z0-9_-]{1,40}$/.test(label))throw Error('请用字母、数字、下划线或连字符填写被试编号，不要填写姓名。');
   if(!(images.Friend&&images.Stranger))throw Error('请先选好两张头像。');
-  const row=await rpc('pa_create',{p_code:code(),p_label:label,p_token:makeToken(),p_friend:images.Friend,p_stranger:images.Stranger,p_days:Number(byId('days').value)});
-  add(row,true);tell('上传成功。请复制下方链接。');
+  const savedPhotos={Friend:images.Friend,Stranger:images.Stranger};
+  const token=makeToken();
+  const row=await rpc('pa_create',{p_code:code(),p_label:label,p_token:token,p_friend:savedPhotos.Friend,p_stranger:savedPhotos.Stranger,p_days:Number(byId('days').value)});
+  if(row?.label!==label||row.token!==token)throw Error('未能核对保存结果。请先点「查看已生成链接」再操作。');
+  add(row,true,savedPhotos);
+  byId('label').value='';
+  for(const [id,role] of [['friend','Friend'],['stranger','Stranger']]){
+   byId(id+'-file').value='';byId(id+'-pic').replaceChildren();delete images[role];
+  }
+  tell('已为 '+label+' 上传两张头像。请核对下方确认卡，再复制链接。');
  });
 }
 async function openShared(){
