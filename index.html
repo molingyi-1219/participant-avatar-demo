@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>被试头像切换演示</title><style>
+*{box-sizing:border-box}body{margin:0;background:#eef2fb;color:#142243;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{width:min(92%,600px);margin:clamp(24px,8vh,76px) auto}h1{font-size:clamp(27px,6vw,42px);line-height:1.16;margin:8px 0 12px;letter-spacing:-.04em}p{margin:0 0 14px}.eyebrow{font-size:14px;font-weight:750;color:#315395}.panel{background:#fff;border:1px solid #d5dff3;border-radius:24px;padding:clamp(16px,4vw,28px);box-shadow:0 12px 30px #1632730c}.bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}.btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font:inherit;font-weight:650;color:#254479;background:#f0f4ff;border:1px solid #cbd9f7;border-radius:10px;padding:9px 12px;cursor:pointer}.btn[aria-pressed="true"]{background:#1f4497;color:white;border-color:#1f4497}a:focus-visible,button:focus-visible{outline:3px solid #466fd1;outline-offset:3px}.profile{display:flex;gap:16px;align-items:center;padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid #e2e8f3}.avatar{width:76px;height:76px;flex:none;border-radius:18px;overflow:hidden}.avatar svg{display:block;width:100%;height:100%}.name{font-size:20px;font-weight:750}.muted{color:#536480;font-size:14px}.q{font-size:18px;font-weight:700;margin-bottom:12px}.options{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}output{display:block;min-height:24px;margin-top:6px;color:#244b93;font-size:14px}.meta{margin-top:13px;overflow-wrap:anywhere}.back{display:inline-block;margin-top:14px;color:#315395}.tools[hidden],.back[hidden]{display:none}
+</style></head><body><main><header><div class="eyebrow">实验网页小样</div><h1>同一道题，不同头像</h1><p>仅用虚构图片，不上传头像，不记录作答。</p></header><section class="panel"><div id="tools" class="tools"><div class="bar" aria-label="切换头像版本"><button class="btn" data-demo="1" type="button">被试 A</button><button class="btn" data-demo="2" type="button">被试 B</button><button class="btn" data-demo="3" type="button">被试 C</button></div></div><div class="profile" aria-live="polite"><div id="avatar" class="avatar" aria-hidden="true"></div><div><div class="name">你的实验头像</div><div id="pid" class="muted"></div></div></div><div class="q">假设你有 10 枚代币，你愿意分给对方几枚？</div><div class="options" aria-label="示例作答"><button class="btn answer" data-answer="0" type="button">0 枚</button><button class="btn answer" data-answer="3" type="button">3 枚</button><button class="btn answer" data-answer="5" type="button">5 枚</button></div><output id="answer" aria-live="polite"></output><div id="routePanel" class="meta muted">当前参数：<code id="route"></code> · <a id="participant" href="?v=1&amp;view=participant">打开被试视图</a></div></section><a href="?" id="back" class="back" hidden>返回演示控制台</a></main>
+<script>
+const faces={
+'1':{label:'被试 A · 头像 1',svg:'<svg viewBox="0 0 80 80"><rect width="80" height="80" fill="#ffe9d4"/><path d="M16 34 15 14 32 24h16l17-10-1 20v12c0 15-11 23-24 23S16 60 16 46Z" fill="#d87334"/><path d="m21 26-1-6 8 7m24 0 8-7-1 6M18 48q12-4 22 8 10-12 22-8-3 18-22 18T18 48" fill="#fff7e9"/><circle cx="30" cy="42" r="3" fill="#35213a"/><circle cx="50" cy="42" r="3" fill="#35213a"/><path d="m36 51 8 0-4 4Z" fill="#35213a"/></svg>'},
+'2':{label:'被试 B · 头像 2',svg:'<svg viewBox="0 0 80 80"><rect width="80" height="80" fill="#dce9ff"/><rect x="20" y="8" width="13" height="29" rx="6.5" fill="#5368bd"/><rect x="47" y="8" width="13" height="29" rx="6.5" fill="#5368bd"/><ellipse cx="40" cy="48" rx="24" ry="21" fill="#7e92d9"/><circle cx="31" cy="46" r="3" fill="#17234a"/><circle cx="49" cy="46" r="3" fill="#17234a"/><ellipse cx="40" cy="53" rx="4" ry="2.5" fill="#f9d6e1"/><path d="M34 58q6 5 12 0" stroke="#17234a" stroke-width="2" stroke-linecap="round" fill="none"/></svg>'},
+'3':{label:'被试 C · 头像 3',svg:'<svg viewBox="0 0 80 80"><rect width="80" height="80" fill="#dcf3e9"/><circle cx="21" cy="26" r="10" fill="#347c65"/><circle cx="59" cy="26" r="10" fill="#347c65"/><ellipse cx="40" cy="46" rx="25" ry="23" fill="#4b987c"/><ellipse cx="40" cy="55" rx="11" ry="9" fill="#d9f4e5"/><circle cx="31" cy="44" r="3" fill="#153c38"/><circle cx="49" cy="44" r="3" fill="#153c38"/><ellipse cx="40" cy="53" rx="4.5" ry="3" fill="#153c38"/><path d="M36 58q4 3 8 0" stroke="#153c38" stroke-width="2" stroke-linecap="round" fill="none"/></svg>'}};
+const get=id=>document.getElementById(id);
+const q=new URLSearchParams(location.search);
+const participant=q.get('view')==='participant';
+const valid=v=>Object.hasOwn(faces,v)?v:'1';
+function show(v){
+  v=valid(v);
+  get('avatar').innerHTML=faces[v].svg;
+  get('pid').textContent=participant?'请完成下方示例题':faces[v].label;
+  get('route').textContent='?v='+v;
+  get('participant').href='?v='+v+'&view=participant';
+  get('answer').textContent='';
+  document.querySelectorAll('[data-demo]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.demo===v)));
+}
+show(q.get('v'));
+get('tools').hidden=participant;
+get('routePanel').hidden=participant;
+get('back').hidden=!participant;
+document.querySelectorAll('[data-demo]').forEach(b=>b.onclick=()=>{
+  const v=b.dataset.demo;
+  try{history.replaceState(null,'','?v='+v)}catch{}
+  show(v);
+});
+document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{
+  get('answer').textContent='你选了 '+b.dataset.answer+' 枚。此演示不保存作答。';
+});
+</script></body></html>
