@@ -182,10 +182,9 @@ function next(){
 }
 
 const paired=new URLSearchParams(location.hash.slice(1)).get('invite');
-const fictional='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e7e7e7"/><circle cx="50" cy="38" r="17" fill="#707070"/><path d="M18 92a32 32 0 0 1 64 0" fill="#707070"/></svg>');
 async function inviteCall(action,photo=null){
  if(!tokenPattern.test(paired||''))return {state:'invalid'};
- return rpc('pa_pilot_avatar_v1',{p_token:paired,p_action:action,p_photo:photo});
+ return rpc('pa_pilot_avatar_v2',{p_token:paired,p_action:action,p_photo:photo});
 }
 function ended(){
  render('<h1>这条邀请不可用</h1><p>链接可能已过期，或本对测试已撤回。请联系实验人员。</p>','front-panel');
@@ -196,7 +195,7 @@ function pageError(){
 }
 function offerRemove(){
  const button=document.createElement('button');button.type='button';button.textContent='撤回我的头像';button.id='withdrawAvatar';
- button.onclick=async()=>{if(!confirm('撤回后，你和搭档将不能继续用这对头像进行演示。确定撤回吗？'))return;
+ button.onclick=async()=>{if(!confirm('撤回会删除你的头像，并停止它在本次测试中的显示。确定撤回吗？'))return;
  button.disabled=true;try{await inviteCall('withdraw');ended()}catch{button.disabled=false;alert('没有确认撤回，请重试。')}};
  document.querySelector('#app>section').append(button);
 }
@@ -219,16 +218,20 @@ async function showInvite(){
 }
 function paintInvite(data){
  if(!data||data.state==='invalid'||data.state==='withdrawn'||data.state==='expired'){ended();return}
- if(data.state==='ready'&&photoPattern.test(data.friend||'')){
-  selected={Friend:{src:data.friend},Stranger:{src:fictional}};
+ if(data.state==='ready'&&photoPattern.test(data.friend||'')&&photoPattern.test(data.stranger||'')){
+  selected={Friend:{src:data.friend},Stranger:{src:data.stranger}};
   start('配对测试');offerRemove();return;
  }
  if(data.state==='waiting'){
-  render('<h1>已提交你的头像</h1><p>等搭档选好自己的头像，再点「查看配对」。不用重复上传。</p><button id="refreshPair">查看配对</button>','front-panel');
+  render('<h1>已提交你的头像</h1><p>等你的朋友和配对的陌生人都准备好，再点「查看配对」。不用重复上传。</p><button id="refreshPair">查看配对</button>','front-panel');
   on('refreshPair',()=>void showInvite());offerRemove();return;
  }
+ if(data.state==='consent'){
+ render('<h1>请确认新的头像显示范围</h1><p>你的头像已选好，不用重传。新版会把它显示给同组朋友和另一组的一位配对测试者。不同意的话，可以撤回。</p><button id="shareBoth">同意用于这两个配对</button>','front-panel');
+ on('shareBoth',async()=>{byId('shareBoth').disabled=true;try{paintInvite(await inviteCall('consent'))}catch{pageError()}});offerRemove();return;
+ }
  if(data.state!=='select'){ended();return}
- render('<h1>选择一次自己的微信头像</h1><p>请先把头像保存到相册，再从这里选择。网页不会读取你的微信账号或通讯录。</p><div class="local-demo"><label>我的头像 <input id="own" type="file" accept="image/*"></label><div id="photoPreview"></div><label><input id="agreeAvatar" type="checkbox"> 我同意把所选头像用于本次两轮测试，并仅向指定搭档显示。我可以撤回。</label><button id="uploadOwn" disabled>确认头像</button><output id="ownMsg" aria-live="polite"></output></div><p class="demo-muted">请使用自己的头像，不选含他人可识别信息的照片。只测头像，不记录实验作答。请不要转发个人链接。</p>','front-panel');
+ render('<h1>选择一次自己的微信头像</h1><p>请先把头像保存到相册，再从这里选择。网页不会读取你的微信账号或通讯录。</p><div class="local-demo"><label>我的头像 <input id="own" type="file" accept="image/*"></label><div id="photoPreview"></div><label><input id="agreeAvatar" type="checkbox"> 我同意把所选头像用于本次两轮测试，并向本轮配对的两人显示：同组朋友和另一组的一位测试者。我可以撤回。</label><button id="uploadOwn" disabled>确认头像</button><output id="ownMsg" aria-live="polite"></output></div><p class="demo-muted">请使用自己的头像，不选含他人可识别信息的照片。只测头像，不记录实验作答。请不要转发个人链接。</p>','front-panel');
  const f=byId('own'), agree=byId('agreeAvatar'), btn=byId('uploadOwn'), preview=byId('photoPreview'), msg=byId('ownMsg');let image=null,revision=0;
  const enabled=()=>{btn.disabled=busy||!agree.checked||!image;f.disabled=agree.disabled=busy};
  agree.onchange=enabled;
