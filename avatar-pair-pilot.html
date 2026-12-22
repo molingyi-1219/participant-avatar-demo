@@ -196,7 +196,7 @@ function pageError(){
 function offerRemove(){
  const button=document.createElement('button');button.type='button';button.textContent='撤回我的头像';button.id='withdrawAvatar';
  button.onclick=async()=>{if(!confirm('撤回会删除你的头像，并停止它在本次测试中的显示。确定撤回吗？'))return;
- button.disabled=true;try{await inviteCall('withdraw');ended()}catch{button.disabled=false;alert('没有确认撤回，请重试。')}};
+ button.disabled=true;try{paintInvite(await inviteCall('withdraw'))}catch{button.disabled=false;alert('没有确认撤回，请重试。')}};
  document.querySelector('#app>section').append(button);
 }
 function squarePhoto(f){
@@ -217,13 +217,18 @@ async function showInvite(){
  try{paintInvite(await inviteCall('status'))}catch{pageError()}
 }
 function paintInvite(data){
+ if(data?.state==='withdrawn_self'){
+  selected={}; step=0;
+  render('<h1>头像已撤回</h1><p>旧头像已删除。这条链接在有效期内仍可重新测试。</p><button id="restartPilot">重新测试</button>','front-panel');
+  on('restartPilot',async()=>{byId('restartPilot').disabled=true;try{paintInvite(await inviteCall('restart'))}catch{pageError()}});return;
+ }
  if(!data||data.state==='invalid'||data.state==='withdrawn'||data.state==='expired'){ended();return}
  if(data.state==='ready'&&photoPattern.test(data.friend||'')&&photoPattern.test(data.stranger||'')){
   selected={Friend:{src:data.friend},Stranger:{src:data.stranger}};
   start('配对测试');offerRemove();return;
  }
  if(data.state==='waiting'){
-  render('<h1>已提交你的头像</h1><p>等你的朋友和配对的陌生人都准备好，再点「查看配对」。不用重复上传。</p><button id="refreshPair">查看配对</button>','front-panel');
+  render('<h1>已提交你的头像</h1><p>等你的朋友和配对的陌生人都准备好，再点「查看配对」。如果有人撤回，对方可用原链接重新加入。你不用重复上传。</p><button id="refreshPair">查看配对</button>','front-panel');
   on('refreshPair',()=>void showInvite());offerRemove();return;
  }
  if(data.state==='consent'){
@@ -243,6 +248,26 @@ function paintInvite(data){
  btn.onclick=async()=>{if(btn.disabled)return;busy=true;enabled();try{paintInvite(await inviteCall('upload',image))}
  catch{msg.textContent='暂未确认上传成功，请重试。'}finally{busy=false;enabled()}};
 }
-if(paired!==null)void showInvite();else render('<h1>亲社会实验 · 头像配对测试</h1><p>请打开实验人员发给你的专属链接。</p>','front-panel');
+function pilotControl(){
+ render('<h1>两对朋友 · 头像测试总控</h1><p>这里仅管理原来的 A、B、C、D 四条两轮测试链接，不涉及其他实验或作答记录。</p><div class="local-demo"><label>实验人员管理码 <input id="pilotAdminCode" type="password" autocomplete="off"></label><button id="pilotView">查看状态</button><label>清空前输入「清空四个头像」 <input id="pilotConfirm" autocomplete="off"></label><button id="pilotReset" disabled>清空本次头像与确认状态</button><output id="pilotNotice" aria-live="polite"></output><ul id="pilotRows"></ul></div><p class="demo-muted">清空不可恢复。原链接和原有效期不变，四个人可重新选择头像。</p>','front-panel');
+ const code=byId('pilotAdminCode'), ack=byId('pilotConfirm'), msg=byId('pilotNotice'), rows=byId('pilotRows'), reset=byId('pilotReset');
+ function sync(){reset.disabled=busy||ack.value.trim()!=='清空四个头像';byId('pilotView').disabled=busy}
+ ack.oninput=sync;
+ async function run(resetAll){
+  if(busy||!(/^[a-f0-9]{48}$/.test(code.value.trim()))){msg.textContent='请输入原头像总控使用的实验人员管理码。';return}
+  if(resetAll&&(ack.value.trim()!=='清空四个头像'||!confirm('确定只清空 A、B、C、D 的头像和确认状态？不能恢复，原链接保留。')))return;
+  busy=true;sync();msg.textContent='';
+  try{
+   const data=await rpc('pa_pilot_control_v1',{p_code:code.value.trim(),p_action:resetAll?'reset':'status',p_confirm:resetAll?ack.value.trim():null});
+   if(!Array.isArray(data)||data.length!==4)throw Error('没有确认操作结果，请先查看状态。');
+   rows.replaceChildren();
+   for(const item of data){const li=document.createElement('li');li.textContent=item.seat+'：'+(item.expired?'已过期':item.withdrawn?'已撤回':item.consented?'已选择并确认':item.has_photo?'已有头像，待确认':'未选择头像');rows.append(li)}
+   if(resetAll)ack.value='';
+   msg.textContent=resetAll?'已清空本次四个席位，链接没有改变。':'已更新状态。';
+  }catch(err){msg.textContent=err.message||'操作未确认。'}finally{busy=false;sync()}
+ }
+ on('pilotView',()=>void run(false));on('pilotReset',()=>void run(true));
+}
+if(paired!==null)void showInvite();else if(new URLSearchParams(location.search).get('view')==='control')pilotControl();else render('<h1>亲社会实验 · 头像配对测试</h1><p>请打开实验人员发给你的专属链接。</p>','front-panel');
 
 </script></body></html>
